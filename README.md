@@ -139,3 +139,7 @@ Créer un dépôt privé sur GitHub, puis associer son URL réelle et push. Ne p
 
 ## 9. Validation et limites
 Tests locaux : `python -m unittest discover -s tests` (PyYAML nécessaire). Les tests de lancement Docker, du connecteur, de Spark/GE, du DAG et de l'interface doivent encore être exécutés sur Docker Desktop : l'environnement de création ne dispose pas de Docker et des dépendances distribuées. Aucune métrique Spark d'évaluation n'est inventée. Le rapport technique doit être finalisé avec les valeurs réellement calculées, captures et noms de contributeurs. Prototype mono-nœud, sans haute disponibilité, TLS ni gestion automatisée de rétention. Le catalogue est statique.
+
+## 10. Script de démonstration Windows (optionnel)
+
+Dans PowerShell : `powershell -ExecutionPolicy Bypass -File .\DEMO.ps1 -Phase Prepare`. Déclencher ensuite le DAG dans Airflow, puis `-Phase Live` une fois le DAG réussi. Les phases Status, Replay et Stop sont documentées dans docs/DEMONSTRATION.md. Le script ne supprime pas les volumes.
