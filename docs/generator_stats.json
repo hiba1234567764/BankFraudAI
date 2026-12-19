@@ -1,0 +1,19 @@
+{
+  "historical_count": 50000,
+  "fraud_count": 1796,
+  "normal_count": 48204,
+  "splits": [
+    {
+      "count": 30000,
+      "frauds": 1060
+    },
+    {
+      "count": 10000,
+      "frauds": 378
+    },
+    {
+      "count": 10000,
+      "frauds": 358
+    }
+  ]
+}

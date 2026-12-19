@@ -1,0 +1,125 @@
+name: bankfraud
+x-app: &app
+  image: bankfraud-spark:local
+  build: .
+  environment: &env
+    POSTGRES_HOST: postgres
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fraud_demo_admin}
+    ANALYST_PASSWORD: ${ANALYST_PASSWORD:-fraud_demo_read}
+    BANK_DB_USER: fraud
+    KAFKA_BOOTSTRAP: kafka:9092
+    CONNECT_URL: http://connect:8083
+    MLFLOW_TRACKING_URI: http://mlflow:5000
+    LAKE_ROOT: /lake
+    HISTORICAL_COUNT: ${HISTORICAL_COUNT:-50000}
+  volumes:
+    - lake:/lake
+    - ivy:/ivy
+  depends_on:
+    postgres: {condition: service_healthy}
+    kafka: {condition: service_started}
+    connect: {condition: service_started}
+    mlflow: {condition: service_started}
+services:
+  postgres:
+    image: postgres:16
+    command: ["postgres","-c","wal_level=logical","-c","max_replication_slots=10","-c","max_wal_senders=10"]
+    environment:
+      POSTGRES_USER: fraud
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fraud_demo_admin}
+      POSTGRES_DB: bank
+      ANALYST_PASSWORD: ${ANALYST_PASSWORD:-fraud_demo_read}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./infra/postgres/roles.sh:/docker-entrypoint-initdb.d/02-roles.sh:ro
+    ports: ["127.0.0.1:5433:5432"]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U fraud -d bank"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  kafka:
+    image: confluentinc/cp-kafka:7.7.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:29093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_LOG_RETENTION_HOURS: 168
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+    volumes: [kafka_data:/var/lib/kafka/data]
+  connect:
+    image: quay.io/debezium/connect:2.7
+    depends_on: [kafka, postgres]
+    environment:
+      BOOTSTRAP_SERVERS: kafka:9092
+      GROUP_ID: fraud-connect
+      CONFIG_STORAGE_TOPIC: connect_configs
+      OFFSET_STORAGE_TOPIC: connect_offsets
+      STATUS_STORAGE_TOPIC: connect_statuses
+      CONFIG_STORAGE_REPLICATION_FACTOR: 1
+      OFFSET_STORAGE_REPLICATION_FACTOR: 1
+      STATUS_STORAGE_REPLICATION_FACTOR: 1
+      KEY_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+      VALUE_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+      KEY_CONVERTER_SCHEMAS_ENABLE: "false"
+      VALUE_CONVERTER_SCHEMAS_ENABLE: "false"
+    ports: ["127.0.0.1:8083:8083"]
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.17.2
+    command: mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri sqlite:////mlflow/mlflow.db --serve-artifacts --artifacts-destination /mlflow/artifacts
+    ports: ["127.0.0.1:5000:5000"]
+    volumes: [mlflow_data:/mlflow]
+  worker:
+    <<: *app
+    profiles: [tools]
+    command: ["python","-m","src.pipeline","--help"]
+  realtime:
+    <<: *app
+    profiles: [live]
+    command: ["python","-m","src.pipeline","stream"]
+    restart: on-failure
+  dashboard:
+    <<: *app
+    command: ["streamlit","run","src/dashboard.py","--server.address=0.0.0.0","--server.headless=true"]
+    ports: ["127.0.0.1:8501:8501"]
+  airflow:
+    <<: *app
+    image: bankfraud-airflow:local
+    build: {context: ., dockerfile: Dockerfile.airflow}
+    profiles: [orchestration]
+    environment:
+      <<: *env
+      AIRFLOW__WEBSERVER__SECRET_KEY: local-demo-change-me
+    volumes: [lake:/lake, ivy:/ivy, airflow_data:/airflow]
+    command: ["airflow","standalone"]
+    ports: ["127.0.0.1:8080:8080"]
+  grafana:
+    image: grafana/grafana:11.3.0
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${ANALYST_PASSWORD:-fraud_demo_read}
+      ANALYST_PASSWORD: ${ANALYST_PASSWORD:-fraud_demo_read}
+    ports: ["127.0.0.1:3000:3000"]
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+volumes:
+  pgdata:
+  kafka_data:
+  lake:
+  ivy:
+  airflow_data:
+  mlflow_data:
+  grafana_data:

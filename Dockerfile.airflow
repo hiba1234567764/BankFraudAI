@@ -1,0 +1,5 @@
+FROM bankfraud-spark:local
+ENV AIRFLOW_HOME=/airflow AIRFLOW__CORE__LOAD_EXAMPLES=False AIRFLOW__CORE__EXECUTOR=SequentialExecutor AIRFLOW__CORE__DAGS_FOLDER=/app/dags AIRFLOW__WEBSERVER__EXPOSE_CONFIG=False AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=sqlite:////airflow/airflow.db
+RUN python -m venv /opt/airflow-venv && /opt/airflow-venv/bin/pip install --no-cache-dir "apache-airflow==2.10.4" --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-2.10.4/constraints-3.11.txt"
+
+ENV PATH="/opt/airflow-venv/bin:$PATH"

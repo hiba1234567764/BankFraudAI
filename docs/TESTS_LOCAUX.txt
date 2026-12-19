@@ -1,0 +1,11 @@
+test_compose_services (test_project.TestConfig.test_compose_services) ... ok
+test_grafana_queries (test_project.TestConfig.test_grafana_queries) ... ok
+test_live_no_label (test_project.TestGenerator.test_live_no_label) ... ok
+test_overlap (test_project.TestGenerator.test_overlap) ... ok
+test_reproducible_history (test_project.TestGenerator.test_reproducible_history) ... ok
+test_schema_and_domains (test_project.TestGenerator.test_schema_and_domains) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.067s
+
+OK

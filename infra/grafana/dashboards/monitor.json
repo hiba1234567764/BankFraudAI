@@ -1,0 +1,175 @@
+{
+  "uid": "bank-fraud",
+  "title": "BankFraud AI - Monitoring",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Transactions scor\u00e9es par minute",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "fraudpg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawQuery": true,
+          "rawSql": "SELECT date_trunc('minute',scored_at) AS time,count(*) AS value FROM scores WHERE $__timeFilter(scored_at) GROUP BY 1 ORDER BY 1",
+          "format": "time_series",
+          "datasource": {
+            "type": "postgres",
+            "uid": "fraudpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Alertes par minute",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "fraudpg"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawQuery": true,
+          "rawSql": "SELECT date_trunc('minute',scored_at) AS time,sum(alert) AS value FROM scores WHERE $__timeFilter(scored_at) GROUP BY 1 ORDER BY 1",
+          "format": "time_series",
+          "datasource": {
+            "type": "postgres",
+            "uid": "fraudpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Rejets qualit\u00e9 par lot",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "fraudpg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawQuery": true,
+          "rawSql": "SELECT processed_at AS time,rejected AS value FROM pipeline_runs WHERE $__timeFilter(processed_at) ORDER BY 1",
+          "format": "time_series",
+          "datasource": {
+            "type": "postgres",
+            "uid": "fraudpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Dur\u00e9e du micro-lot (s)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "fraudpg"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawQuery": true,
+          "rawSql": "SELECT processed_at AS time,duration_seconds AS value FROM pipeline_runs WHERE $__timeFilter(processed_at) ORDER BY 1",
+          "format": "time_series",
+          "datasource": {
+            "type": "postgres",
+            "uid": "fraudpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Dernier traitement (s depuis)",
+      "type": "stat",
+      "datasource": {
+        "type": "postgres",
+        "uid": "fraudpg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawQuery": true,
+          "rawSql": "SELECT extract(epoch from now()-max(processed_at)) AS value FROM pipeline_runs",
+          "format": "table",
+          "datasource": {
+            "type": "postgres",
+            "uid": "fraudpg"
+          }
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Transactions signal\u00e9es (p\u00e9riode)",
+      "type": "stat",
+      "datasource": {
+        "type": "postgres",
+        "uid": "fraudpg"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawQuery": true,
+          "rawSql": "SELECT coalesce(sum(alert),0) AS value FROM scores WHERE $__timeFilter(scored_at)",
+          "format": "table",
+          "datasource": {
+            "type": "postgres",
+            "uid": "fraudpg"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+apiVersion: 1
+datasources:
+  - name: Fraud PostgreSQL
+    uid: fraudpg
+    type: postgres
+    access: proxy
+    url: postgres:5432
+    user: analyst
+    secureJsonData:
+      password: $ANALYST_PASSWORD
+    jsonData:
+      database: bank
+      sslmode: disable
+      postgresVersion: 1600
+      timescaledb: false
+    isDefault: true

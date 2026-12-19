@@ -1,0 +1,62 @@
+catalog_version: 1
+domain: banque_fictive
+owner: equipe_projet_EMSI
+data_classification: synthetique_demo
+assets:
+  - name: public.transactions
+    technology: PostgreSQL
+    key: tx_id
+    description: Transactions simulées immuables; labels uniquement historiques.
+    consumers: [Debezium]
+    retention_target: 7 jours demo (purge manuelle)
+    sensitive_fields: [account_token]
+  - name: bank.public.transactions
+    technology: Kafka
+    key: tx_id dans clé CDC
+    upstream: public.transactions
+    retention_target: 168 heures
+  - name: bronze.transactions
+    location: /lake/bronze/transactions
+    technology: Delta Lake
+    key: [topic, partition, offset]
+    upstream: bank.public.transactions
+    fields: [topic, partition, offset, kafka_timestamp, key, payload, ingested_at, source]
+    classification: restreint
+  - name: silver.transactions
+    location: /lake/silver/transactions
+    technology: Delta Lake
+    key: tx_id
+    upstream: bronze.transactions
+    quality: [non_null, amount_positive, allowed_domain, timestamp_valid, tx_dedup]
+    classification: restreint
+  - name: quarantine.transactions
+    location: /lake/quarantine/transactions
+    key: [topic, partition, offset]
+    upstream: bronze.transactions
+    description: Références des événements rejetés et raison; données brutes en Bronze.
+  - name: gold.features
+    location: /lake/gold/features
+    upstream: silver.transactions
+    classification: restreint
+    features: [log_amount, amount_ratio, tx_count_1h, log_distance, new_device, is_international, night]
+  - name: gold.scores
+    location: /lake/gold/scores
+    key: tx_id
+    upstream: [silver.transactions, models.active]
+    fields: [tx_id, event_time, scored_at, amount, channel, country, score, alert, model_version]
+  - name: gold.cube
+    location: /lake/gold/cube
+    upstream: gold.scores
+    dimensions: [hour, channel, country]
+    measures: [transactions, alerts, volume, amount_at_risk]
+  - name: public.scores
+    upstream: gold.scores
+    consumers: [Streamlit, Grafana]
+    access: analyst_read_only
+  - name: public.pipeline_runs
+    consumers: [Grafana]
+    access: analyst_read_only
+  - name: models.active
+    location: /lake/models/active.json
+    upstream: gold.features
+    tracking: MLflow
