@@ -1,0 +1,18 @@
+services:
+  kafka:
+    environment:
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+
+  connect:
+    environment:
+      KAFKA_HEAP_OPTS: "-Xms128m -Xmx384m"
+
+  worker:
+    environment:
+      SPARK_MASTER: "local[1]"
+      PYSPARK_SUBMIT_ARGS: "--driver-memory 1g pyspark-shell"
+
+  realtime:
+    environment:
+      SPARK_MASTER: "local[1]"
+      PYSPARK_SUBMIT_ARGS: "--driver-memory 1g pyspark-shell"
